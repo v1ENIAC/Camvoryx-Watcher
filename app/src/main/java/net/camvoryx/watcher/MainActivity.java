@@ -169,6 +169,18 @@ public final class MainActivity extends Activity {
                 String name = data.optString("event");
                 if (java.util.List.of("watch", "live", "end", "reconnect", "direct-failed", "enhancement-fallback").contains(name)) WatcherStore.log(name);
             }
+            case "videoTiming" -> {
+                StringBuilder timing = new StringBuilder("Video süresi");
+                String[] keys = {"buffer", "decode", "rtt"};
+                String[] names = {"tampon", "çözme", "ağ gidiş-dönüş"};
+                for (int i = 0; i < keys.length; i++) {
+                    int value = data.optInt(keys[i], -1);
+                    if (value >= 0 && value <= 60000) timing.append(" · ").append(names[i]).append(' ').append(value).append(" ms");
+                }
+                String mode = data.optString("mode");
+                if ("strong".equals(mode) || "ai".equals(mode)) timing.append(" · iyileştirme ").append(mode);
+                if (timing.length() > "Video süresi".length()) WatcherStore.log(timing.toString());
+            }
             case "logout" -> {
                 String token = store.token();
                 signal.stop();

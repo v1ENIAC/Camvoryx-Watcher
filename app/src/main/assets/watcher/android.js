@@ -126,6 +126,7 @@ function closeCall(notify) {
     const previous = call;
     call = null;
     if (previous) {
+        clearTimeout(previous.timingTimer);
         if (notify) send({ type: 'end', id: previous.id });
         clearTimeout(previous.disconnect);
         previous.mic?.stop();
@@ -189,6 +190,9 @@ async function connectSession(event) {
             clearTimeout(connection.disconnect);
             status('live');
             native('log', { event: 'live' });
+            if (connection.timingTimer === undefined) {
+                connection.timingTimer = setTimeout(() => samplePlaybackTiming(connection), 0);
+            }
         } else if (pc.connectionState === 'disconnected') {
             stopMicrophone(connection);
             controls = {};
@@ -202,6 +206,34 @@ async function connectSession(event) {
         await pc.setLocalDescription(await pc.createOffer());
         if (call === connection) send({ type: 'offer', id: connection.id, sdp: pc.localDescription.sdp });
     } catch { if (call === connection) fail(); }
+}
+
+async function samplePlaybackTiming(connection) {
+    try {
+        const report = await connection.pc.getStats();
+        if (call !== connection) return;
+        const inbound = [...report.values()].find(item => item.type === 'inbound-rtp' && item.kind === 'video');
+        const transport = report.get(inbound?.transportId);
+        const pair = report.get(transport?.selectedCandidatePairId);
+        const previous = connection.timingStats;
+        connection.timingStats = inbound;
+        if (inbound && previous?.id === inbound.id) {
+            const averageMs = (duration, count) => {
+                const samples = inbound[count] - previous[count];
+                const seconds = inbound[duration] - previous[duration];
+                return samples > 0 && seconds >= 0 ? Math.round(1000 * seconds / samples) : undefined;
+            };
+            native('videoTiming', {
+                buffer: averageMs('jitterBufferDelay', 'jitterBufferEmittedCount'),
+                decode: averageMs('totalDecodeTime', 'framesDecoded'),
+                rtt: Number.isFinite(pair?.currentRoundTripTime) ? Math.round(1000 * pair.currentRoundTripTime) : undefined,
+                mode: enhancementMode()
+            });
+        }
+    } catch {
+        // A peer can close while getStats is in flight.
+    }
+    if (call === connection) connection.timingTimer = setTimeout(() => samplePlaybackTiming(connection), 8000);
 }
 
 async function signalMessage(event) {
