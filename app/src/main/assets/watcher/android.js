@@ -21,6 +21,7 @@ const originalTheme = toggleTheme;
 const presets = ['wall-0.jpg', 'wall-1.jpg', 'wall-2.jpg', 'user-wallpaper.jpg', ''];
 const devices = new Map();
 let selected, call, watchTimer, retryTimer, serverReady = false, battery = null;
+let hasPlayed = false, recovering = false, retryCount = 0;
 let requestedQuality = 'sd', receivedQuality = '', rotation = 0;
 let controls = {}, micPending = false, enhancement;
 
@@ -87,6 +88,9 @@ function openBroadcasterStream(id) {
     if (!device?.ready || !serverReady) { showToast('Bu Vision şu anda hazır değil.'); return; }
     closeCall(true);
     selected = device;
+    hasPlayed = false;
+    recovering = false;
+    retryCount = 0;
     rotation = 0;
     requestedQuality = localStorage.getItem('quality') === 'hd' ? 'hd' : 'sd';
     battery = device.battery;
@@ -97,9 +101,8 @@ function openBroadcasterStream(id) {
 }
 
 function beginWatch() {
-    clearTimeout(watchTimer);
     if (!selected || !serverReady || state.activeView !== 'stream') return;
-    status(call ? 'reconnecting' : 'connecting');
+    status(recovering ? 'reconnecting' : 'connecting');
     closeCall(true);
     send({ type: 'watch', deviceId: selected.id, quality: requestedQuality });
     native('log', { event: 'watch' });
@@ -109,19 +112,46 @@ function beginWatch() {
 }
 
 function fail() {
+    if (hasPlayed || recovering) { recoverStream(true); return; }
     closeCall(true);
     if (selected) status('failed');
     native('log', { event: 'direct-failed' });
 }
 
 function retryStreamConnection() {
-    if (serverReady) beginWatch();
-    else { status('reconnecting'); native('refresh'); }
+    if (!selected) return;
+    retryCount = 0;
+    if (!serverReady) {
+        recoverStream(false);
+        native('refresh');
+    } else if (!devices.get(selected.id)?.ready) recoverStream(true);
+    else beginWatch();
+}
+
+function recoverStream(notify, logEvent = 'direct-failed') {
+    if (!selected || state.activeView !== 'stream') return;
+    if (!recovering) native('log', { event: logEvent });
+    recovering = true;
+    closeCall(notify);
+    status('reconnecting');
+    scheduleWatch();
+}
+
+function scheduleWatch() {
+    if (!recovering || !selected || !serverReady || call || watchTimer || retryTimer ||
+            state.activeView !== 'stream' || !devices.get(selected.id)?.ready) return;
+    const wait = Math.min(15000, 1000 * (2 ** Math.min(4, retryCount++)));
+    retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (recovering && selected && devices.get(selected.id)?.ready) beginWatch();
+    }, wait);
 }
 
 function closeCall(notify) {
     clearTimeout(watchTimer);
     clearTimeout(retryTimer);
+    watchTimer = null;
+    retryTimer = null;
     enhancement?.stop();
     const previous = call;
     call = null;
@@ -141,6 +171,9 @@ function closeCall(notify) {
 function exitStreamToLobby() {
     closeCall(true);
     selected = null;
+    hasPlayed = false;
+    recovering = false;
+    retryCount = 0;
     rotation = 0;
     if (state.activeView === 'stream') originalSection('lobby');
     if (state.isFullscreen) setFullscreenMode(false);
@@ -153,7 +186,10 @@ switchMainSection = target => {
 };
 
 async function connectSession(event) {
-    if (!selected || state.activeView !== 'stream' || call) return;
+    if (!selected || state.activeView !== 'stream' || call || !watchTimer) {
+        send({ type: 'end', id: event.id });
+        return;
+    }
     const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], bundlePolicy: 'max-bundle' });
     const channel = pc.createDataChannel('camvoryx');
     pc.addTransceiver('video', { direction: 'recvonly' });
@@ -187,7 +223,11 @@ async function connectSession(event) {
         if (call !== connection) return;
         if (pc.connectionState === 'connected') {
             clearTimeout(watchTimer);
+            watchTimer = null;
             clearTimeout(connection.disconnect);
+            hasPlayed = true;
+            recovering = false;
+            retryCount = 0;
             status('live');
             native('log', { event: 'live' });
             if (connection.timingTimer === undefined) {
@@ -199,7 +239,7 @@ async function connectSession(event) {
             video.muted = true;
             status('reconnecting');
             clearTimeout(connection.disconnect);
-            connection.disconnect = setTimeout(() => { if (call === connection) beginWatch(); }, 4000);
+            connection.disconnect = setTimeout(() => { if (call === connection) fail(); }, 4000);
         } else if (pc.connectionState === 'failed') fail();
     };
     try {
@@ -246,6 +286,7 @@ async function signalMessage(event) {
             if (selected.battery != null) battery = selected.battery;
             paintControls();
         }
+        scheduleWatch();
     } else if (event.type === 'session') await connectSession(event);
     else if (event.type === 'unavailable') fail();
     else if (call && event.id === call.id) {
@@ -258,11 +299,14 @@ async function signalMessage(event) {
                 if (current.pc.remoteDescription) await current.pc.addIceCandidate(event.candidate);
                 else if (current.pendingIce.length < 128) current.pendingIce.push(event.candidate);
             } else if (event.type === 'end') {
-                if (state.streamState === 'reconnecting' && serverReady) beginWatch();
-                else if (event.reason === 'closed') {
+                if (event.reason === 'closed') {
                     closeCall(false);
+                    hasPlayed = false;
+                    recovering = false;
+                    retryCount = 0;
                     if (selected) status('failed');
-                } else fail();
+                } else if (hasPlayed || recovering) recoverStream(false, 'remote-interruption');
+                else fail();
             }
         } catch { if (call === current && event.type !== 'ice') fail(); }
     }
@@ -434,12 +478,8 @@ window.camvoryxEvent = (type, data) => {
             $('headerServerText').textContent = serverReady ? 'Ubuntu: Bağlı' : 'Ubuntu: Bağlanıyor';
             $('headerServerDot').classList.toggle('bg-emerald-500', serverReady);
             renderLobby();
-            if (!serverReady && selected) {
-                if (call) native('log', { event: 'signal-lost' });
-                closeCall(false);
-                status('reconnecting');
-            }
-            else if (serverReady && selected && !call) beginWatch();
+            if (!serverReady && selected && (call || watchTimer || recovering)) recoverStream(false, 'signal-lost');
+            else if (serverReady) scheduleWatch();
             break;
         case 'signal': signalMessage(data).catch(fail); break;
         case 'permissions':
