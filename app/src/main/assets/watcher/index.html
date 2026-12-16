@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Camvoryx Watcher — İzleyici Uygulaması UI</title>
+
+  <link rel="stylesheet" href="tailwind.css"><link rel="stylesheet" href="prototype.css"><link rel="stylesheet" href="android.css">
+</head>
+<body class="min-h-screen bg-slate-100 dark:bg-[#090c12] text-slate-900 dark:text-slate-100 transition-colors duration-300 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6 p-3 sm:p-6">
+
+  <!-- SOL / ÜST PANEL: UI DURUM SİMÜLATÖRÜ -->
+  <!-- SAĞ / MERKEZ: ANDROID TELEFON ÇERÇEVESİ -->
+  <main id="phoneFrame" class="relative w-full max-w-[412px] h-[850px] max-h-[92vh] bg-white dark:bg-[#0d111a] rounded-[44px] border-[8px] border-slate-900 dark:border-[#1c2333] shadow-[0_25px_70px_-15px_rgba(0,0,0,0.45)] overflow-hidden flex flex-col transition-colors duration-300">
+
+    <!-- Dinamik Arka Plan Görseli Katmanı -->
+    <div id="customWallpaperLayer" class="absolute inset-0 bg-cover bg-center pointer-events-none transition-opacity duration-300" style="opacity: 0.14; background-image: url('wall-0.jpg');"></div>
+    <div id="wallpaperTintLayer" class="absolute inset-0 bg-gradient-to-b from-slate-50/85 via-slate-50/90 to-slate-100/95 dark:from-[#0d111a]/85 dark:via-[#0d111a]/90 dark:to-[#090c12]/95 pointer-events-none transition-colors duration-300"></div>
+
+    <!-- ANDROID STATUS BAR + ORTAK KARANLIK / AYDINLIK MOD SWITCH HEADER -->
+    <header id="topStatusHeader" class="relative z-30 pt-3 pb-2.5 px-5 flex items-center justify-between select-none shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold tracking-tight text-slate-800 dark:text-slate-100">Camvoryx</span>
+        <span id="headerServerBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/80 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300">
+          <span id="headerServerDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          <span id="headerServerText">Ubuntu: Hazır</span>
+        </span>
+      </div>
+
+      <!-- Tepedeki Yumuşak Karanlık / Aydınlık Mod Anahtarı -->
+      <div class="flex items-center gap-2">
+        <button id="themeToggleBtn" onclick="toggleTheme()" aria-label="Karanlık ve Aydınlık Mod Geçişi" class="group relative inline-flex items-center h-8 w-[62px] rounded-full p-1 bg-slate-200/90 dark:bg-slate-800/95 border border-slate-300/70 dark:border-slate-700/80 shadow-inner transition-colors duration-300">
+          <span class="sr-only">Tema Değiştir</span>
+          <span class="w-6 h-6 flex items-center justify-center text-amber-500 z-10">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/></svg>
+          </span>
+          <span class="w-6 h-6 flex items-center justify-center text-indigo-300 z-10 ml-auto">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
+          </span>
+          <span id="themeThumb" class="absolute top-1 left-1 w-6 h-6 rounded-full bg-white dark:bg-sky-500 shadow-md transform translate-x-[30px] transition-transform duration-300"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- EKRAN 0: GİRİŞ & HESAP OLUŞTUR (AUTH GATE)                            -->
+    <!-- ===================================================================== -->
+    <section id="authScreen" class="relative z-20 flex-1 phone-scroll overflow-y-auto px-5 pb-6 flex flex-col justify-between">
+      <div class="pt-4">
+        <div class="flex items-center gap-3.5 mb-5">
+          <div class="w-14 h-14 rounded-[22px] bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-sky-500/25 shrink-0">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-xl font-extrabold tracking-tight">Camvoryx Watcher</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">İzleyici Terminali • Şifreli WebRTC</p>
+          </div>
+        </div>
+
+        <!-- Giriş / Hesap Oluştur Segmented Pill -->
+        <div class="glass-panel p-1.5 rounded-[22px] bg-slate-200/75 dark:bg-slate-800/70 grid grid-cols-2 gap-1 mb-4">
+          <button id="tabLoginBtn" onclick="setAuthMode('login')" class="py-2 text-xs font-bold rounded-[18px] bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition">
+            Giriş Yap
+          </button>
+          <button id="tabRegisterBtn" onclick="setAuthMode('register')" class="py-2 text-xs font-semibold rounded-[18px] text-slate-600 dark:text-slate-400 transition">
+            Hesap Oluştur
+          </button>
+        </div>
+
+        <!-- Form Kartı -->
+        <form onsubmit="handleAuthSubmit(event)" class="glass-panel rounded-[28px] p-5 bg-white/85 dark:bg-[#151c2c]/85 border border-slate-200/80 dark:border-slate-800/80 shadow-lg space-y-3.5">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Kullanıcı Adı</label>
+            <input id="authUsername" type="text" required placeholder="kullanici_adi"
+              class="w-full px-4 py-3 rounded-[18px] text-sm bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/80 focus:border-sky-500 focus:outline-none transition" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Şifre</label>
+            <div class="relative">
+              <input id="authPassword" type="password" required placeholder="••••••••"
+                class="w-full px-4 py-3 rounded-[18px] text-sm bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/80 focus:border-sky-500 focus:outline-none transition" />
+              <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 hover:text-sky-500">
+                Göster
+              </button>
+            </div>
+          </div>
+
+          <div id="registerExtraField" class="hidden space-y-3 pt-1">
+            <div class="p-3 rounded-[18px] bg-sky-500/10 border border-sky-500/25 text-[11px] text-sky-700 dark:text-sky-300 leading-relaxed">
+              <strong>Ortak Hesap Mimarisi:</strong> Hesap başına Android, iOS ve PC dahil toplam 5 cihaz bağlanabilir. Giriş yaptığınızda doğrudan hesabınızdaki aktif yayıncıların listelendiği <strong>Yayın Lobisi</strong> açılır.
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <span aria-hidden="true" class="text-sky-500 font-bold">✓</span>
+              <span class="text-xs text-slate-600 dark:text-slate-300">Oturumu cihazda güvenli sakla</span>
+            </label>
+          </div>
+
+          <button id="authSubmitBtn" type="submit"
+            class="w-full py-3.5 rounded-[20px] bg-sky-500 hover:bg-sky-600 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition flex items-center justify-center gap-2">
+            <span>Giriş Yap ve Lobiye Geç</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          </button>
+        </form>
+      </div>
+
+      <div class="glass-panel rounded-[22px] p-3.5 bg-slate-200/60 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/70 flex items-start gap-2.5 mt-4">
+        <span class="text-sky-500 mt-0.5">⚡</span>
+        <p class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+          <strong>İsteğe Bağlı Uyandırma:</strong> Yayıncı cihazlar yalnızca siz lobiden yayını açtığınızda kameralarını etkinleştirir.
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ANA UYGULAMA KABUĞU (YAYIN LOBİSİ + CANLI YAYIN + AYARLAR)            -->
+    <!-- ===================================================================== -->
+    <div id="mainAppShell" class="hidden relative z-20 flex-1 flex flex-col overflow-hidden">
+
+      <!-- Üst Uygulama Barı (Tam ekranda gizlenir) -->
+      <div id="appTopBrandBar" class="px-5 pt-1 pb-2.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-[14px] bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          </div>
+          <div class="truncate">
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm tracking-tight truncate">Camvoryx Watcher</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400" id="headerVersion"></span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">@<span id="loggedInUserLabel"></span></p>
+          </div>
+        </div>
+
+        <button id="permAlertPill" onclick="switchMainSection('settings')" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[11px] font-bold animate-pulse">
+          <span>⚠️</span> İzin Eksik
+        </button>
+      </div>
+
+      <!-- KAYDIRILABİLİR ANA ALAN -->
+      <div id="mainContentArea" class="flex-1 phone-scroll overflow-y-auto px-5 pb-4 space-y-3.5">
+
+        <!-- =============================================================== -->
+        <!-- BÖLÜM 1: YAYIN LOBİSİ (Giriş Sonrası Doğrudan Açılan Lobi)      -->
+        <!-- =============================================================== -->
+        <div id="section-lobby" class="space-y-3.5">
+          <!-- Lobi Başlık Kartı -->
+          <div class="glass-panel rounded-[26px] p-4 bg-white/85 dark:bg-[#151c2c]/85 border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold tracking-tight">Yayın Lobisi</h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Bağlanmak için bir yayıncı seçin</p>
+            </div>
+            <button onclick="refreshLobby()" class="px-3 py-1.5 rounded-[14px] bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-bold flex items-center gap-1.5 transition">
+              <svg id="lobbyRefreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span>Yenile</span>
+            </button>
+          </div>
+
+          <!-- Aktif / Kayıtlı Yayıncı Kartları Listesi -->
+          <div id="broadcasterLobbyList" class="space-y-2.5"></div>
+
+          <!-- Boş Durum: Henüz Yayıncı Yok -->
+          <div id="emptyLobbyCard" class="hidden glass-panel rounded-[28px] p-7 bg-white/85 dark:bg-[#151c2c]/85 border border-slate-200/80 dark:border-slate-800/80 text-center space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-[22px] bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            </div>
+            <div>
+              <h4 class="text-sm font-extrabold">Henüz yayıncı yok</h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                Bu hesaba bağlı başka bir cihazda <strong>Camvoryx Vision</strong> oturumu açıp yayını başlattığınızda burada otomatik listelenir.
+              </p>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- BÖLÜM 2: YAYIN İZLEME GÖRÜNÜMÜ (LOBİDEN BİR YAYINA GİRİNCE)     -->
+        <!-- =============================================================== -->
+        <div id="section-stream" class="hidden space-y-3">
+
+          <!-- Üst Bilgi Barı (Normal modda görünür, Tam ekranda gizlenir) -->
+          <div id="streamTopBar" class="flex items-center justify-between gap-2">
+            <button onclick="exitStreamToLobby()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800/90 text-xs font-bold hover:opacity-85 transition">
+              <span>←</span>
+              <span>Lobi</span>
+            </button>
+            <div class="text-center min-w-0">
+              <div id="streamBroadcasterTitle" class="text-xs font-extrabold truncate">Vision</div>
+              <div id="streamTelemetrySubtitle" class="text-[10px] font-mono text-sky-600 dark:text-sky-400">Görüntü bekleniyor</div>
+            </div>
+            <span id="streamConnPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <span id="streamConnDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+              <span id="streamConnText">Canlı</span>
+            </span>
+          </div>
+
+          <!-- VİDEO SAHNESİ + SABİT SEMBOL KONTROL ÇUBUĞU -->
+          <div id="videoStageContainer" class="relative rounded-[30px] h-[470px] bg-slate-950 border border-slate-800 overflow-hidden flex flex-col justify-between shadow-2xl select-none transition-all duration-300">
+
+            <!-- DÖNDÜRÜLEBİLİR VİDEO TUVALİ (Ekran döndürme tuşu buraya uygulanır) -->
+            <div id="rotatableVideoCanvas"><video id="remoteVideo" autoplay playsinline muted></video><canvas id="enhancedVideo" hidden></canvas></div>
+
+            <!-- DURUM OVERLAY: BAĞLANIYOR -->
+            <div id="streamOverlay-connecting" class="hidden absolute inset-0 z-20 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-3">
+              <div class="w-12 h-12 rounded-full border-2 border-sky-400 border-t-transparent animate-spin"></div>
+              <h4 class="text-sm font-extrabold text-white">Bağlanıyor...</h4>
+              <p class="text-xs text-slate-300 max-w-[250px]">
+                Ubuntu üzerinden Vision eşleşmesi yapılıyor ve şifreli WebRTC akışı başlatılıyor.
+              </p>
+            </div>
+
+            <!-- DURUM OVERLAY: YENİDEN BAĞLANIYOR -->
+            <div id="streamOverlay-reconnecting" class="hidden absolute inset-0 z-20 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-3">
+              <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
+                <svg class="w-6 h-6 animate-spin" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </div>
+              <h4 class="text-sm font-extrabold text-amber-300">Yeniden bağlanıyor...</h4>
+              <p class="text-xs text-slate-300 max-w-[250px]">
+                Ağ dalgalanması algılandı. Mevcut çözücü korunarak WebRTC oturumu onarılıyor.
+              </p>
+            </div>
+
+            <!-- DURUM OVERLAY: DOĞRUDAN BAĞLANTI KURULAMADI -->
+            <div id="streamOverlay-failed" class="hidden absolute inset-0 z-20 bg-slate-950/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-3">
+              <div class="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center text-xl">
+                🚫
+              </div>
+              <h4 class="text-sm font-extrabold text-rose-300">Doğrudan bağlantı kurulamadı</h4>
+              <p class="text-xs text-slate-300 max-w-[260px] leading-relaxed">
+                Yayıncı Ubuntu’da çevrimiçi görünüyor ancak iki ağın NAT/güvenlik duvarı koşulları doğrudan P2P video akışını engelledi.
+              </p>
+              <div class="flex items-center gap-2 pt-1">
+                <button onclick="retryStreamConnection()" class="px-4 py-2 rounded-full bg-sky-500 text-white text-xs font-bold">
+                  Tekrar Dene
+                </button>
+                <button onclick="exitStreamToLobby()" class="px-4 py-2 rounded-full bg-slate-800 text-slate-200 text-xs font-bold">
+                  Lobiye Dön
+                </button>
+              </div>
+            </div>
+
+            <!-- ÜST TELEMETRİ & AKTİF DONANIM ROZETLERİ (Video üzerinde şeffaf) -->
+            <div class="relative z-10 p-3.5 flex items-center justify-between gap-2 pointer-events-none">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md text-[10px] font-mono font-bold text-white border border-white/10">
+                  🔒 P2P • <span id="hudQualityDisplay">Görüntü bekleniyor</span>
+                </span>
+                <span id="hudBattery" class="px-2 py-1 rounded-full bg-black/60 text-[10px] font-bold text-white">Pil —</span><span id="hudRotationBadge" class="hidden px-2 py-1 rounded-full bg-sky-500/80 text-[10px] font-mono font-bold text-white">
+                  90°
+                </span>
+              </div>
+
+              <!-- Ses / Flaş Aktif Göstergeleri -->
+              <div class="flex items-center gap-1.5">
+                <span id="hudFlashIndicator" class="hidden px-2 py-1 rounded-full bg-amber-400/90 text-slate-950 text-[10px] font-extrabold">
+                  ⚡ Flaş Açık
+                </span>
+                <span id="hudListenIndicator" class="hidden items-center gap-1 px-2 py-1 rounded-full bg-emerald-500/85 text-white text-[10px] font-bold">
+                  <span class="w-1 h-2.5 bg-white rounded-full eq-bar"></span>
+                  <span class="w-1 h-3 bg-white rounded-full eq-bar" style="animation-delay:0.2s"></span>
+                  <span>Dinleniyor</span>
+                </span>
+                <span id="hudTalkIndicator" class="hidden px-2 py-1 rounded-full bg-rose-500/90 text-white text-[10px] font-bold">
+                  🎙️ Hoparlöre Konuşuluyor
+                </span>
+              </div>
+            </div>
+
+            <!-- ALT SEMBOL KONTROL ÇUBUĞU (NORMAL VE TAM EKRAN MODUNDA HER ZAMAN GÖRÜNÜR) -->
+            <div class="relative z-30 p-3 bg-gradient-to-t from-black/90 via-black/65 to-transparent">
+              <div class="rounded-[24px] bg-slate-900/85 backdrop-blur-xl border border-white/15 p-1.5 flex items-center justify-between gap-1 shadow-2xl">
+
+                <!-- 1. TEK TUŞ SD / HD GEÇİŞ BUTONU -->
+                <button id="btnToggleQuality" onclick="toggleSdHdButton()" title="SD/HD tercihini değiştir" aria-label="SD/HD tercihini değiştir"
+                  class="h-11 px-3 rounded-[18px] bg-white/10 hover:bg-white/20 text-white font-mono font-extrabold text-xs tracking-wider transition active:scale-95 shrink-0 border border-white/15">
+                  SD
+                </button>
+
+                <!-- 2. FLAŞ TUŞU (Yayıncının flaşını açıp kapatır) -->
+                <button id="btnFlash" onclick="toggleRemoteFlash()" title="Flaş" aria-label="Flaş"
+                  class="w-10 h-11 rounded-[18px] bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition active:scale-95">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                </button>
+
+                <!-- 3. KULAKLIK TUŞU (Yayıncının ortamını dinleme) -->
+                <button id="btnHeadphones" onclick="toggleListenAudio()" title="Ortamı dinle" aria-label="Ortamı dinle"
+                  class="w-10 h-11 rounded-[18px] bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition active:scale-95">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 18v-6a9 9 0 0118 0v6" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 19a2 2 0 01-2 2h-1a2 2 0 01-2-2v-3a2 2 0 012-2h3zM3 19a2 2 0 002 2h1a2 2 0 002-2v-3a2 2 0 00-2-2H3z" />
+                  </svg>
+                </button>
+
+                <!-- 4. MİKROFON TUŞU (Yayıncının hoparlöründen ses verme) -->
+                <button id="btnMic" onclick="toggleTalkbackMic()" title="Vision hoparlörüne konuş" aria-label="Vision hoparlörüne konuş"
+                  class="w-10 h-11 rounded-[18px] bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition active:scale-95">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                  </svg>
+                </button>
+
+                <!-- 5. EKRAN DÖNDÜRME TUŞU (90° adımlarla döndürme) -->
+                <button id="btnRotate" onclick="rotateVideoViewport(90)" title="Sağa döndür" aria-label="Sağa döndür"
+                  class="w-10 h-11 rounded-[18px] bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition active:scale-95">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                </button>
+
+                <button id="btnRotateLeft" onclick="rotateVideoViewport(-90)" title="Sola döndür" aria-label="Sola döndür" class="w-10 h-11 rounded-[18px] bg-white/10 text-slate-200 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 1 9 9M3 7v5h5"/></svg></button>
+                <!-- 6. TAM EKRAN TUŞU (Tam ekranda da tüm tuşlar görünür kalır) -->
+                <button id="btnFullscreen" onclick="toggleFullscreenStream()" title="Tam ekran" aria-label="Tam ekran"
+                  class="w-10 h-11 rounded-[18px] bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition active:scale-95">
+                  <svg id="iconExpand" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                  </svg>
+                  <svg id="iconCompress" class="hidden w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+                  </svg>
+                </button>
+
+                <!-- 7. YAYINI KAPATMA TUŞU (Lobiye döner) -->
+                <button onclick="exitStreamToLobby()" title="Yayını kapat" aria-label="Yayını kapat"
+                  class="w-11 h-11 rounded-[18px] bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-500/30 transition active:scale-95 shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alt Kısa Durum Kartı (Tam ekranda gizlenir) -->
+          <div id="streamFooterHint" class="glass-panel rounded-[22px] p-3 bg-white/80 dark:bg-[#151c2c]/80 border border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <span>Çözünürlük ve FPS yayıncı ağ profiline göre otomatik uyarlanır.</span>
+            <span class="font-mono font-bold text-sky-600 dark:text-sky-400 shrink-0 ml-2" id="streamAngleFooter">0°</span>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- BÖLÜM 3: AYARLAR, GÖRÜNÜM, İZİNLER & GÜNCELLEMELER              -->
+        <!-- =============================================================== -->
+        <div id="section-settings" class="hidden space-y-3.5">
+
+          <section class="glass-panel rounded-[26px] p-4 bg-white/85 border border-slate-200/80 space-y-3">
+            <h3 class="text-sm font-bold">Görüntü iyileştirme</h3>
+            <fieldset class="flex flex-wrap items-center gap-2 text-xs">
+              <legend class="sr-only">İyileştirme modu</legend>
+              <label><input type="radio" name="enhancement" value="off" checked> Kapalı</label>
+              <label><input type="radio" name="enhancement" value="strong"> Güçlü</label>
+              <label><input type="radio" name="enhancement" value="ai"> AI ile düzeltme</label>
+            </fieldset>
+            <p id="enhancementStatus" class="text-xs text-slate-500 dark:text-slate-400">İyileştirme izleyici cihazda uygulanır.</p>
+          </section>
+          <!-- GÖRÜNÜM & ARKA PLAN KAYDIRICILARI -->
+          <div class="glass-panel rounded-[26px] p-4 bg-white/85 dark:bg-[#151c2c]/85 border border-slate-200/80 dark:border-slate-800/80 shadow-sm space-y-3.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold">Görünüm ve Arka Plan</h3>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">Tercihler cihazda saklanır, yazılar okunabilir kalır</p>
+              </div>
+              <label class="cursor-pointer px-3 py-1.5 rounded-[14px] bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-bold transition">
+                + Arka plan ekle
+                <input type="file" accept="image/*" onchange="handleWallpaperUpload(event)" class="hidden" />
+              </label>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="setPresetWallpaper('wall-0.jpg')" class="w-10 h-10 rounded-xl bg-cover bg-center border-2 border-sky-500 shrink-0" style="background-image: url('wall-0.jpg');"></button>
+              <button onclick="setPresetWallpaper('wall-1.jpg')" class="w-10 h-10 rounded-xl bg-cover bg-center border border-slate-300 dark:border-slate-700 shrink-0" style="background-image: url('wall-1.jpg');"></button>
+              <button onclick="setPresetWallpaper('wall-2.jpg')" class="w-10 h-10 rounded-xl bg-cover bg-center border border-slate-300 dark:border-slate-700 shrink-0" style="background-image: url('wall-2.jpg');"></button>
+              <button onclick="setPresetWallpaper('')" class="px-2.5 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Temizle
+              </button>
+            </div>
+
+            <!-- Kaydırıcı 1: Arka plan görünürlüğü -->
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-medium">Arka plan görünürlüğü</span>
+                <span id="bgOpacityVal" class="font-mono text-sky-600 dark:text-sky-400 font-semibold">14%</span>
+              </div>
+              <input id="bgOpacitySlider" type="range" min="0" max="85" value="14" oninput="updateAppearanceSliders()" class="w-full bg-slate-200 dark:bg-slate-700" />
+            </div>
+
+            <!-- Kaydırıcı 2: Panel saydamlığı -->
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-medium">Panel saydamlığı</span>
+                <span id="panelAlphaVal" class="font-mono text-sky-600 dark:text-sky-400 font-semibold">85%</span>
+              </div>
+              <input id="panelAlphaSlider" type="range" min="45" max="100" value="85" oninput="updateAppearanceSliders()" class="w-full bg-slate-200 dark:bg-slate-700" />
+            </div>
+          </div>
+
+          <!-- İZİNLER LİSTESİ (YALNIZCA WATCHER İÇİN GEREKLİ İZİNLER) -->
+          <div class="glass-panel rounded-[26px] p-4 bg-white/85 dark:bg-[#151c2c]/85 border border-slate-200/80 dark:border-slate-800/80 shadow-sm space-y-2.5">
+            <div>
+              <h3 class="text-sm font-bold">İzinler</h3>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400">Satıra dokunarak Android izin istemini veya sistem ayarını açın</p>
+            </div>
+            <div id="permissionsList" class="divide-y divide-slate-200/70 dark:divide-slate-800"></div>
+          </div>
+
+          <!-- GÜNCELLEMELER (v1ENIAC/Camvoryx-Watcher) & LOG PAYLAŞIMI -->
+          <div class="glass-panel rounded-[26px] p-4 bg-white/85 dark:bg-[#151c2c]/85 border border-slate-200/80 dark:border-slate-800/80 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold">Güncellemeler</h3>
+                <p class="text-[10px] font-mono text-slate-500 dark:text-slate-400">v1ENIAC/Camvoryx-Watcher</p>
+              </div>
+              <span id="updateStatusTag" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                Sürüm denetimi
+              </span>
+            </div>
+
+            <div class="p-3 rounded-[20px] bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 space-y-2.5">
+              <p id="updateDescText" class="text-xs text-slate-600 dark:text-slate-300">
+                GitHub Releases üzerinden en son imzalı Watcher APK sürümünü denetleyin.
+              </p>
+
+              <div id="downloadProgressWrap" class="hidden space-y-1">
+                <div class="flex justify-between text-[11px] font-mono">
+                  <span>Camvoryx-Watcher-v1.1.0.apk indiriliyor...</span>
+                  <span id="downloadPercentLabel">0%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div id="downloadProgressBar" class="h-full bg-sky-500 transition-all duration-200" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div id="apkVerifiedBadge" class="hidden items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <span>✅</span> APK paketi ve Watcher geliştirici imzası doğrulandı.
+              </div>
+
+              <button id="updateActionBtn" onclick="advanceUpdateFlow()" class="w-full py-2.5 rounded-[16px] bg-slate-900 dark:bg-sky-500 text-white font-bold text-xs transition hover:opacity-95">
+                Güncellemeyi denetle
+              </button>
+            </div>
+
+            <button onclick="openLogShareSheet()" class="w-full py-3 rounded-[18px] bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/90 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition">
+              <span>📤</span>
+              <span>Logları paylaş (Sistem Paylaşım Menüsü)</span>
+            </button>
+          </div>
+
+          <button onclick="handleLogout()" class="w-full py-3.5 rounded-[22px] bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-500/20 transition">
+            Çıkış yap (Oturumu ve aktif izlemeyi kapat)
+          </button>
+        </div>
+      </div>
+
+      <!-- ALT NAVİGASYON BARI: YALNIZCA "LOBİ" VE "AYARLAR" (Tam ekranda gizlenir) -->
+      <nav id="bottomNavBar" class="relative z-30 px-5 py-2.5 bg-white/90 dark:bg-[#111723]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-2 gap-2 shrink-0">
+        <button id="nav-lobby" onclick="switchMainSection('lobby')" class="py-2 rounded-[18px] bg-sky-500/15 text-sky-600 dark:text-sky-400 flex flex-col items-center gap-0.5 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          </svg>
+          <span class="text-[11px] font-bold">Lobi</span>
+        </button>
+
+        <button id="nav-settings" onclick="switchMainSection('settings')" class="py-2 rounded-[18px] text-slate-500 dark:text-slate-400 flex flex-col items-center gap-0.5 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Ayarlar</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ANDROID SİSTEM MODAL (İZİN İSTEMİ / PAKET YÜKLEYİCİ / LOG PAYLAŞIMI) -->
+    <!-- TOAST BİLDİRİM ÇUBUĞU -->
+    <div id="toastBanner" class="hidden absolute bottom-20 left-5 right-5 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold shadow-xl text-center transition-all"></div>
+
+  </main>
+
+
+<script src="prototype.js"></script><script src="enhancement.js"></script><script src="android.js"></script></body>
+</html>

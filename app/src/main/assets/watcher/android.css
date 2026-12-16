@@ -1,0 +1,18 @@
+@font-face { font-family: Inter; src: url("inter.ttf") format("truetype"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("jetbrains-mono.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
+body { padding: 0 !important; margin: 0; display: block !important; }
+#phoneFrame { max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+.glass-panel { background-color: rgb(255 255 255 / var(--panel-alpha, .85)) !important; }
+.dark .glass-panel { background-color: rgb(21 28 44 / var(--panel-alpha, .85)) !important; }
+button:disabled { opacity: .48; }
+#videoStageContainer { background: #05080c; min-height: 290px; }
+#rotatableVideoCanvas { position: absolute; left: 50%; top: 50%; overflow: hidden; }
+#rotatableVideoCanvas video, #rotatableVideoCanvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#videoStageContainer > div:last-child > div { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 3px; }
+#videoStageContainer > div:last-child button { width: 100%; min-width: 0; padding-inline: 0; }
+.stream-fullscreen #mainContentArea { overflow: hidden; min-height: 0; }
+.stream-fullscreen #videoStageContainer { min-height: 0; height: 100%; }
+.stream-fullscreen #section-stream { overflow: hidden; }
+@media (max-width: 350px) {
+    #videoStageContainer > div:last-child > div { grid-template-columns: repeat(4, minmax(0,1fr)); }
+}

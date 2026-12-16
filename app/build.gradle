@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+
+def gateway = providers.gradleProperty('camvoryxGateway').orElse('https://projecttienediagadv.net.tr/camvoryx-api').get()
+assert gateway ==~ /https:\/\/[A-Za-z0-9.:-]+(?:\/[A-Za-z0-9_\/-]+)?/
+
+android {
+    namespace 'net.camvoryx.watcher'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.v1eniac.camvoryx.watcher'
+        minSdk 30
+        targetSdk 35
+        versionCode providers.gradleProperty('camvoryxVersionCode').orElse('1').get().toInteger()
+        versionName providers.gradleProperty('camvoryxVersionName').orElse('0.1.0').get()
+        buildConfigField 'String', 'GATEWAY', '"' + gateway + '"'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }
