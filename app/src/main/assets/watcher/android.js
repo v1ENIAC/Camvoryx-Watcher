@@ -259,7 +259,10 @@ async function signalMessage(event) {
                 else if (current.pendingIce.length < 128) current.pendingIce.push(event.candidate);
             } else if (event.type === 'end') {
                 if (state.streamState === 'reconnecting' && serverReady) beginWatch();
-                else fail();
+                else if (event.reason === 'closed') {
+                    closeCall(false);
+                    if (selected) status('failed');
+                } else fail();
             }
         } catch { if (call === current && event.type !== 'ice') fail(); }
     }
@@ -431,7 +434,11 @@ window.camvoryxEvent = (type, data) => {
             $('headerServerText').textContent = serverReady ? 'Ubuntu: Bağlı' : 'Ubuntu: Bağlanıyor';
             $('headerServerDot').classList.toggle('bg-emerald-500', serverReady);
             renderLobby();
-            if (!serverReady && selected) { closeCall(false); status('reconnecting'); }
+            if (!serverReady && selected) {
+                if (call) native('log', { event: 'signal-lost' });
+                closeCall(false);
+                status('reconnecting');
+            }
             else if (serverReady && selected && !call) beginWatch();
             break;
         case 'signal': signalMessage(data).catch(fail); break;

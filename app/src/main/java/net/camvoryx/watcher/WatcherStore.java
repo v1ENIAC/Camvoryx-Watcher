@@ -77,6 +77,7 @@ final class WatcherStore {
     static synchronized void log(String entry) {
         if (LOG.size() == 250) LOG.removeFirst();
         LOG.add(Instant.now() + " " + entry);
+        IncidentReports.checkpoint(WatcherStore::logs);
     }
 
     static synchronized String logs() { return String.join("\n", LOG); }

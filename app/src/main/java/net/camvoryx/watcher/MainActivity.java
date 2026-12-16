@@ -70,6 +70,11 @@ public final class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                IncidentReports.record("renderer", detail.didCrash() ? "Arayüz işlemi çöktü." : "Android, arayüz işlemini kapattı.");
+                finish();
+                return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return !ORIGIN.concat("/").equals(request.getUrl().toString()); }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) { return asset(request.getUrl()); }
         });
@@ -167,7 +172,13 @@ public final class MainActivity extends Activity {
             case "shareLogs" -> shareLogs();
             case "log" -> {
                 String name = data.optString("event");
-                if (java.util.List.of("watch", "live", "end", "reconnect", "direct-failed", "enhancement-fallback").contains(name)) WatcherStore.log(name);
+                if (java.util.List.of("watch", "live", "end", "reconnect", "direct-failed", "enhancement-fallback",
+                        "signal-lost", "remote-interruption").contains(name)) WatcherStore.log(name);
+                if ("direct-failed".equals(name) || "remote-interruption".equals(name)) {
+                    IncidentReports.record("stream", "Watcher yayını beklenmedik şekilde kesildi.");
+                } else if ("signal-lost".equals(name)) {
+                    IncidentReports.record("connection", "İzleme sırasında Ubuntu bağlantısı koptu.");
+                }
             }
             case "videoTiming" -> {
                 StringBuilder timing = new StringBuilder("Video süresi");
@@ -185,6 +196,7 @@ public final class MainActivity extends Activity {
                 String token = store.token();
                 signal.stop();
                 store.signOut();
+                IncidentReports.signedOut();
                 emit("account", json("username", ""));
                 worker.execute(() -> { try { Gateway.post("/logout", json(), token); } catch (Exception ignored) {} });
             }
@@ -213,6 +225,7 @@ public final class MainActivity extends Activity {
                         json("username", request.optString("username"), "password", request.optString("password"),
                                 "deviceId", store.deviceId(), "role", "watcher", "name", name.isEmpty() ? store.name() : name), "");
                 store.login(result);
+                IncidentReports.signedIn();
                 runOnUiThread(this::showAccount);
             } catch (Exception error) {
                 runOnUiThread(() -> emit("message", json("text", publicError(error, "Camvoryx sunucusuna ulaşılamadı."))));

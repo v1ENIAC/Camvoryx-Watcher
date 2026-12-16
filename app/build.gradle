@@ -10,8 +10,8 @@ android {
         applicationId 'io.github.v1eniac.camvoryx.watcher'
         minSdk 30
         targetSdk 35
-        versionCode providers.gradleProperty('camvoryxVersionCode').orElse('3').get().toInteger()
-        versionName providers.gradleProperty('camvoryxVersionName').orElse('0.1.2').get()
+        versionCode providers.gradleProperty('camvoryxVersionCode').orElse('4').get().toInteger()
+        versionName providers.gradleProperty('camvoryxVersionName').orElse('0.1.3').get()
         buildConfigField 'String', 'GATEWAY', '"' + gateway + '"'
     }
     buildFeatures { buildConfig true }

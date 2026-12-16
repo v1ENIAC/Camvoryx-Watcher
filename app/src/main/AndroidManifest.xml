@@ -1,12 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-    <application android:allowBackup="false" android:label="Camvoryx Watcher"
+    <application android:name=".WatcherApplication" android:allowBackup="false" android:label="Camvoryx Watcher"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/WatcherTheme" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="false">
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
@@ -15,6 +16,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service android:name=".IncidentReportJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <provider android:name=".SharedFiles" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>
