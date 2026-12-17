@@ -130,13 +130,13 @@ function retryStreamConnection() {
 
 function recoverStream(notify, logEvent = 'direct-failed') {
     if (!selected || state.activeView !== 'stream') return;
+    if (!recovering) native('log', { event: logEvent });
     if (!automaticRecovery) {
         closeCall(notify);
         recovering = false;
         status('failed');
         return;
     }
-    if (!recovering) native('log', { event: logEvent });
     recovering = true;
     closeCall(notify);
     status('reconnecting');
