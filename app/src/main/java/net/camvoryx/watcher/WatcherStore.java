@@ -35,7 +35,24 @@ final class WatcherStore {
         return id;
     }
 
-    void signOut() { prefs.edit().remove("session").remove("username").apply(); }
+    void signOut() { prefs.edit().remove("session").remove("username").remove("settings").remove("settingsEdit").apply(); }
+
+    static JSONObject settings(JSONObject input) {
+        return json("reconnect", input.optBoolean("reconnect", true), "screen", input.optBoolean("screen", false),
+                "visibleSeconds", Math.max(5, Math.min(3600, input.optInt("visibleSeconds", 120))),
+                "dimSeconds", Math.max(5, Math.min(3600, input.optInt("dimSeconds", 60))));
+    }
+
+    JSONObject settings() {
+        try { return settings(new JSONObject(prefs.getString("settings", "{}"))); }
+        catch (JSONException malformed) { return settings(json()); }
+    }
+
+    String pendingEdit() { return prefs.getString("settingsEdit", ""); }
+
+    void saveSettings(JSONObject input, String edit) {
+        prefs.edit().putString("settings", settings(input).toString()).putString("settingsEdit", edit).apply();
+    }
 
     private SecretKey key() throws Exception {
         KeyStore keys = KeyStore.getInstance("AndroidKeyStore");

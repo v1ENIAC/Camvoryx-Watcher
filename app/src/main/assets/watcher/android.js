@@ -122,7 +122,7 @@ function retryStreamConnection() {
     if (!selected) return;
     retryCount = 0;
     if (!serverReady) {
-        recoverStream(false);
+        if (automaticRecovery) recoverStream(false);
         native('refresh');
     } else if (!devices.get(selected.id)?.ready) recoverStream(true);
     else beginWatch();
@@ -130,6 +130,12 @@ function retryStreamConnection() {
 
 function recoverStream(notify, logEvent = 'direct-failed') {
     if (!selected || state.activeView !== 'stream') return;
+    if (!automaticRecovery) {
+        closeCall(notify);
+        recovering = false;
+        status('failed');
+        return;
+    }
     if (!recovering) native('log', { event: logEvent });
     recovering = true;
     closeCall(notify);
@@ -138,7 +144,7 @@ function recoverStream(notify, logEvent = 'direct-failed') {
 }
 
 function scheduleWatch() {
-    if (!recovering || !selected || !serverReady || call || watchTimer || retryTimer ||
+    if (!automaticRecovery || !recovering || !selected || !serverReady || call || watchTimer || retryTimer ||
             state.activeView !== 'stream' || !devices.get(selected.id)?.ready) return;
     const wait = Math.min(15000, 1000 * (2 ** Math.min(4, retryCount++)));
     retryTimer = setTimeout(() => {
@@ -458,6 +464,19 @@ function paintUpdate(data) {
 }
 
 const enhancementMode = () => localStorage.getItem('enhancement') || 'off';
+let automaticRecovery = true;
+const automationForm = $('watcherAutomation');
+let automationDraft = false;
+automationForm.addEventListener('input', () => { automationDraft = true; });
+automationForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const inputs = automationForm.elements;
+    automationDraft = false;
+    native('watcherSettings', { reconnect: inputs.reconnect.checked, screen: inputs.screen.checked,
+        visibleSeconds: Number(inputs.visibleSeconds.value), dimSeconds: Number(inputs.dimSeconds.value) });
+});
+$('wifiSettings').addEventListener('click', () => native('wifiSettings'));
+
 window.camvoryxEvent = (type, data) => {
     switch (type) {
         case 'init':
@@ -473,6 +492,18 @@ window.camvoryxEvent = (type, data) => {
             if (!state.isAuthenticated) { devices.clear(); serverReady = false; exitStreamToLobby(); renderLobby(); }
             break;
         case 'authBusy': $('authSubmitBtn').disabled = data.busy; break;
+        case 'watcherSettings': {
+            automaticRecovery = data.reconnect;
+            if (!automaticRecovery && recovering) recoverStream(false);
+            if (!automationDraft) {
+                const inputs = automationForm.elements;
+                inputs.reconnect.checked = data.reconnect;
+                inputs.screen.checked = data.screen;
+                inputs.visibleSeconds.value = data.visibleSeconds;
+                inputs.dimSeconds.value = data.dimSeconds;
+            }
+            break;
+        }
         case 'server':
             serverReady = data.online === true;
             $('headerServerText').textContent = serverReady ? 'Ubuntu: Bağlı' : 'Ubuntu: Bağlanıyor';

@@ -5,7 +5,9 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.ImageDecoder;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,8 +16,10 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.View;
+import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -52,12 +56,17 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> picker;
     private long wallpaperStamp;
     private PowerManager power;
+    private final Handler automation = new Handler(Looper.getMainLooper());
+    private final Runnable changeDisplay = () -> setDimmed(!dimmedState());
+    private View dimLayer;
+    private boolean displayCycle;
     private final PowerManager.OnThermalStatusChangedListener thermal = status -> emit("thermal", json("value", status));
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         store = new WatcherStore(this);
-        signal = new WatcherSignal(store, new Handler(Looper.getMainLooper()), this::emit);
+        signal = new WatcherSignal(store, new Handler(Looper.getMainLooper()),
+                getSystemService(ConnectivityManager.class), this::signalEvent);
         power = getSystemService(PowerManager.class);
         web = new WebView(this);
         web.setBackgroundColor(0xff0d111a);
@@ -106,6 +115,12 @@ public final class MainActivity extends Activity {
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(0xff0d111a);
         frame.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        dimLayer = new View(this);
+        dimLayer.setBackgroundColor(Color.BLACK);
+        dimLayer.setVisibility(View.GONE);
+        dimLayer.setContentDescription("Watcher ekranını aydınlat");
+        dimLayer.setOnClickListener(view -> setDimmed(false));
+        frame.addView(dimLayer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         frame.setOnApplyWindowInsetsListener((view, insets) -> {
             var bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             var keyboard = insets.getInsets(WindowInsets.Type.ime());
@@ -154,6 +169,7 @@ public final class MainActivity extends Activity {
             emit("init", json("version", BuildConfig.VERSION_NAME, "wallpaper", new File(getFilesDir(), "user-wallpaper.jpg").isFile()));
             showAccount();
             permissionStatus();
+            emit("watcherSettings", store.settings());
             emit("thermal", json("value", power.getCurrentThermalStatus()));
             return;
         }
@@ -163,6 +179,11 @@ public final class MainActivity extends Activity {
         switch (action) {
             case "signal" -> signal.send(data);
             case "refresh" -> signal.refresh();
+            case "watcherSettings" -> signal.saveSettings(data);
+            case "wifiSettings" -> {
+                try { startActivity(new Intent(Settings.Panel.ACTION_WIFI)); }
+                catch (android.content.ActivityNotFoundException unavailable) { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
+            }
             case "permission" -> ask(data.optString("id"));
             case "fullscreen" -> setFullscreen(data.optBoolean("enabled"));
             case "finish" -> finish();
@@ -196,6 +217,7 @@ public final class MainActivity extends Activity {
                 String token = store.token();
                 signal.stop();
                 store.signOut();
+                updateDisplayCycle();
                 IncidentReports.signedOut();
                 emit("account", json("username", ""));
                 worker.execute(() -> { try { Gateway.post("/logout", json(), token); } catch (Exception ignored) {} });
@@ -207,10 +229,49 @@ public final class MainActivity extends Activity {
         if (ready && !isDestroyed()) web.evaluateJavascript("window.camvoryxEvent(" + JSONObject.quote(type) + "," + data + ")", null);
     }
 
+    private void signalEvent(String type, JSONObject data) {
+        emit(type, data);
+        if ("watcherSettings".equals(type)) updateDisplayCycle();
+    }
+
+    private boolean dimmedState() { return dimLayer.getVisibility() == View.VISIBLE; }
+
+    private void updateDisplayCycle() {
+        displayCycle = foreground && hasWindowFocus() && !store.username().isEmpty() && store.settings().optBoolean("screen");
+        if (displayCycle) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setDimmed(false);
+    }
+
+    private void setDimmed(boolean requested) {
+        automation.removeCallbacks(changeDisplay);
+        boolean dimmed = displayCycle && requested;
+        if (dimmed != dimmedState()) {
+            dimLayer.setVisibility(dimmed ? View.VISIBLE : View.GONE);
+            web.setImportantForAccessibility(dimmed ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            var attributes = getWindow().getAttributes();
+            attributes.screenBrightness = dimmed ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            getWindow().setAttributes(attributes);
+        }
+        if (displayCycle) automation.postDelayed(changeDisplay,
+                store.settings().optInt(dimmed ? "dimSeconds" : "visibleSeconds") * 1000L);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (dimLayer != null) updateDisplayCycle();
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (displayCycle && !dimmedState() && event.getActionMasked() == MotionEvent.ACTION_DOWN) setDimmed(false);
+        return super.dispatchTouchEvent(event);
+    }
+
     private void showAccount() {
         boolean authenticated = !store.token().isEmpty();
         emit("account", json("username", authenticated ? store.username() : "", "name", store.name()));
         if (authenticated && foreground) signal.start();
+        updateDisplayCycle();
         if (authenticated && System.currentTimeMillis() - store.prefs.getLong("lastCheck", 0) > 24L * 60 * 60 * 1000) checkUpdate(true);
     }
 
@@ -293,6 +354,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         foreground = false;
+        updateDisplayCycle();
         emit("foreground", json("value", false));
         signal.stop();
         power.removeThermalStatusListener(thermal);
